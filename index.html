@@ -74,6 +74,12 @@ main{max-width:520px;margin:0 auto;padding:calc(var(--safe-t) + 12px) 22px calc(
 .readout{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .clock{font-size:clamp(40px,23cqw,76px);font-weight:300;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
 .state{margin-top:10px;font-size:13px;color:var(--muted);min-height:20px}
+.buddy{height:30cqw;width:42cqw;display:flex;align-items:flex-end;justify-content:center;margin:-4cqw 0 4cqw;transition:opacity .4s}
+.buddy[hidden]{display:none}
+.buddy img{width:100%;height:100%;object-fit:contain;object-position:50% 100%;image-rendering:pixelated;animation:fade .45s var(--ease)}
+.buddy.idle{opacity:.4}
+.ringwrap.gif .clock{font-size:clamp(36px,19cqw,64px)}
+.ringwrap.gif .state{margin-top:6px}
 
 /* task */
 .task{display:flex;justify-content:center;margin-top:clamp(12px,2.5vh,24px);min-height:44px}
@@ -90,6 +96,7 @@ main{max-width:520px;margin:0 auto;padding:calc(var(--safe-t) + 12px) 22px calc(
 
 /* banner */
 .note{text-align:center;font-size:14px;color:var(--accent);min-height:0;margin:0 auto;max-width:340px;opacity:0;transition:opacity .4s}
+.note:not(.show){height:0;overflow:hidden}
 .note.show{opacity:1;margin-top:10px;min-height:21px}
 
 /* controls */
@@ -248,6 +255,7 @@ main{padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px
         <circle class="prog" id="prog" cx="150" cy="150" r="140" fill="none" stroke-width="5" stroke-linecap="round"/>
       </svg>
       <div class="readout">
+        <div class="buddy" id="buddy" hidden aria-hidden="true"><img id="buddy-img" alt="" width="115" height="157"></div>
         <div class="clock" id="clock" role="timer" aria-label="Time remaining">25:00</div>
         <div class="state" id="state">Ready</div>
       </div>
@@ -326,6 +334,7 @@ main{padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px
     <div class="group">
       <div class="set"><div class="lab"><div>Manual transitions</div><small>When a session ends, the next one waits for you to press Start.</small></div><span class="fixed">Always on</span></div>
       <div class="set"><div class="lab"><div>Notify when a session ends</div><small id="notify-hint">Shows a system notification where your browser allows it.</small></div><button class="switch" id="sw-notify" role="switch" aria-checked="false" aria-label="Notify when a session ends"></button></div>
+      <div class="set"><div class="lab"><div>Show animation</div><small>A little companion inside the timer: typing while you focus, listening to music on breaks.</small></div><button class="switch" id="sw-gif" role="switch" aria-checked="true" aria-label="Show animation"></button></div>
       <div class="set"><div class="lab"><div>Chime and vibration</div><small>A soft sound when a session ends while Still is open.</small></div><button class="switch" id="sw-sound" role="switch" aria-checked="true" aria-label="Chime and vibration"></button></div>
     </div>
 
@@ -358,7 +367,7 @@ main{padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px
 <script>
 /* Still timer engine. No DOM access: the clock and storage are injected so it can be tested. */
 var StillEngine = (function () {
-  var DEFAULTS = { focus: 25, short: 5, long: 15, rounds: 4, goal: 120, notify: false, sound: true };
+  var DEFAULTS = { focus: 25, short: 5, long: 15, rounds: 4, goal: 120, notify: false, sound: true, gif: true };
   var LIMITS = { focus: [1, 120], short: [1, 60], long: [1, 90], rounds: [1, 12], goal: [5, 960] };
   var MIN = 60000, HISTORY_CAP = 5000;
 
@@ -375,6 +384,7 @@ var StillEngine = (function () {
     for (k in LIMITS) { var c = clampSetting(k, raw[k]); s[k] = c === null ? DEFAULTS[k] : c; }
     s.notify = typeof raw.notify === 'boolean' ? raw.notify : DEFAULTS.notify;
     s.sound = typeof raw.sound === 'boolean' ? raw.sound : DEFAULTS.sound;
+    s.gif = typeof raw.gif === 'boolean' ? raw.gif : DEFAULTS.gif;
     return s;
   }
   var seq = 0;
@@ -572,6 +582,7 @@ var StillEngine = (function () {
     $('dots').innerHTML = dots;
     $('state').textContent = t.status === 'running' ? 'Ends at ' + timeOf(t.endAt) : t.status === 'paused' ? 'Paused' : t.phase === 'focus' ? 'Ready to focus' : 'Ready for a break';
     $('ring').classList.toggle('paused', t.status === 'paused');
+    renderBuddy(t);
     const main = $('btn-main');
     main.textContent = t.status === 'running' ? 'Pause' : t.status === 'paused' ? 'Resume' : 'Start';
     main.classList.toggle('soft', t.status === 'running');
@@ -585,6 +596,16 @@ var StillEngine = (function () {
     } else note.classList.remove('show');
     document.title = t.status === 'running' ? clock(rem) + ' · ' + NAMES[t.phase] + ' – Still' : 'Still';
   }
+  let buddySrc = '';
+  function renderBuddy(t) {
+    const on = E.settings.gif, b = $('buddy');
+    b.hidden = !on; $('ring').classList.toggle('gif', on);
+    if (!on) return;
+    const src = t.phase === 'focus' ? 'assets/typing.gif' : 'assets/break.gif';
+    if (src !== buddySrc) { const img = $('buddy-img'); img.src = src; buddySrc = src; img.style.animation = 'none'; void img.offsetWidth; img.style.animation = ''; }
+    b.classList.toggle('idle', t.status !== 'running');
+  }
+  ['assets/typing.gif', 'assets/break.gif'].forEach(u => { const i = new Image(); i.src = u; }); // warm the cache for offline use
   function renderToday() {
     const st = StillEngine.stats(E.history, Date.now(), E.settings.goal);
     const pct = Math.round(st.today.ms / st.goalMs * 100);
@@ -751,6 +772,7 @@ var StillEngine = (function () {
   function renderPrefs() {
     FIELDS.forEach(([, k]) => { $('f-' + k).value = E.settings[k]; hint(k); });
     $('sw-sound').setAttribute('aria-checked', E.settings.sound);
+    $('sw-gif').setAttribute('aria-checked', E.settings.gif);
     const sup = notifSupported();
     const granted = sup && Notification.permission === 'granted';
     $('sw-notify').setAttribute('aria-checked', E.settings.notify && granted);
@@ -776,6 +798,7 @@ var StillEngine = (function () {
     f.addEventListener('change', () => commit(k, f.value));
     f.addEventListener('keydown', e => { if (e.key === 'Enter') f.blur(); });
   });
+  $('sw-gif').addEventListener('click', () => { E.setSettings({ gif: !E.settings.gif }); renderPrefs(); renderTimer(); });
   $('sw-sound').addEventListener('click', () => { unlockAudio(); E.setSettings({ sound: !E.settings.sound }); renderPrefs(); if (E.settings.sound) chime(); });
   $('sw-notify').addEventListener('click', async () => {
     if (E.settings.notify && notifSupported() && Notification.permission === 'granted') { E.setSettings({ notify: false }); return renderPrefs(); }

@@ -144,6 +144,12 @@ test('persist: corrupt storage falls back safely', () => {
   assert.equal(E.timer.phase, 'focus'); assert.equal(E.settings.focus, 1); assert.equal(E.settings.rounds, 4);
   assert.equal(E.history.length, 0); assert.equal(E.task, '');
 });
+test('animation setting defaults on, persists, survives bad values', () => {
+  const { E, reopen } = rig();
+  assert.equal(E.settings.gif, true);
+  E.setSettings({ gif: false }); assert.equal(reopen().settings.gif, false);
+  E.setSettings({ gif: 'yes' }); assert.equal(E.settings.gif, true);
+});
 test('stats: daily and weekly use local dates, from history only', () => {
   const S = StillEngine.stats;
   const at = (d, h) => new Date(2026, 10, d, h, 0).getTime(); // Nov 2026: 23 Mon .. 29 Sun
