@@ -12,4 +12,4 @@ A minimalist Pomodoro PWA in plain HTML, CSS and JavaScript, with no build step 
 Any static HTTPS host works. With GitHub Pages: create a repository, upload these files to the root, then Settings > Pages > Deploy from branch (main, root). Open the resulting `https://yihong2525.github.io/stillpomodoro/` on your phone and use Add to Home Screen (Safari share menu on iPhone, browser menu on Android).
 
 ## Data
-Everything is stored in this browser's localStorage under `still.v1.*`. Statistics are computed from the completed focus session history, grouped by local date.
+Everything is stored in this browser's localStorage under `still.v1.*`. Statistics are computed from the completed focus session history, grouped by local date. With "Keep counting after focus ends" turned on, a focus session's overtime is saved with it and counts toward statistics and the year heatmap.
