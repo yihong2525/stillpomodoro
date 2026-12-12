@@ -168,6 +168,110 @@ test('stats: daily and weekly use local dates, from history only', () => {
   const sun = S(H, at(29, 20), 120); assert.equal(sun.todayIdx, 6); assert.equal(sun.today.count, 0);
 });
 
+test('overtime: off by default, persists, survives bad values', () => {
+  const { E, reopen } = rig();
+  assert.equal(E.settings.overtime, false);
+  E.setSettings({ overtime: true }); assert.equal(reopen().settings.overtime, true);
+  E.setSettings({ overtime: 'yes' }); assert.equal(E.settings.overtime, false);
+});
+test('overtime: focus keeps counting up past zero instead of ending', () => {
+  const { E, clock, reopen } = rig();
+  E.setSettings({ overtime: true });
+  E.start(); clock.adv(25 * MIN);
+  assert.equal(E.sync(), null); assert.equal(E.timer.status, 'running'); assert.equal(E.timer.phase, 'focus');
+  assert.equal(E.inOvertime(), true); assert.equal(E.remaining(), 0);
+  clock.adv(3 * MIN + 12_000); assert.equal(E.over(), 3 * MIN + 12_000);
+  assert.equal(E.history.length, 0, 'not recorded until finished');
+  const x = reopen(); assert.equal(x.sync(), null); assert.equal(x.inOvertime(), true); assert.equal(x.over(), 3 * MIN + 12_000);
+});
+test('overtime: the time-up alert fires exactly once, even across reloads', () => {
+  const { E, clock, reopen } = rig();
+  E.setSettings({ overtime: true });
+  E.start(); clock.adv(24 * MIN); assert.equal(E.takeOvertimeAlert(), null, 'not before the end');
+  const endAt = E.timer.endAt; clock.adv(MIN);
+  assert.deepEqual(E.takeOvertimeAlert(), { at: endAt });
+  assert.equal(E.takeOvertimeAlert(), null);
+  assert.equal(reopen().takeOvertimeAlert(), null);
+});
+test('overtime: finish records planned plus extra time, ends now, and the break waits', () => {
+  const { E, clock } = rig();
+  E.setSettings({ overtime: true }); E.setTask('Essay');
+  E.start(); clock.adv(5 * MIN); E.pause(); clock.adv(10 * MIN); E.start(); // pauses don't count
+  clock.adv(20 * MIN + 7 * MIN);
+  const d = E.finish();
+  assert.equal(d.phase, 'focus'); assert.equal(d.recorded, true);
+  assert.equal(E.history.length, 1);
+  const h = E.history[0];
+  assert.equal(h.duration, 32 * MIN); assert.equal(h.overtime, 7 * MIN); assert.equal(h.end, E.timer.ended.at); assert.equal(h.task, 'Essay');
+  assert.equal(E.timer.phase, 'short'); assert.equal(E.timer.status, 'idle'); assert.equal(E.timer.ended.overtime, 7 * MIN);
+  assert.equal(E.finish(), null, 'nothing to finish on an idle break');
+  const s = StillEngine.stats(E.history, h.end, 120); assert.equal(s.today.ms, 32 * MIN, 'overtime counts in stats');
+});
+test('overtime: skip and reset during overtime keep the work, pause does nothing', () => {
+  for (const act of ['skip', 'reset']) {
+    const { E, clock } = rig(); E.setSettings({ overtime: true });
+    E.start(); clock.adv(29 * MIN);
+    E.pause(); assert.equal(E.timer.status, 'running'); assert.equal(E.inOvertime(), true);
+    E[act]();
+    assert.equal(E.history.length, 1, act); assert.equal(E.history[0].duration, 29 * MIN, act);
+    assert.equal(E.timer.phase, 'short', act); assert.equal(E.timer.status, 'idle', act);
+  }
+});
+test('overtime: a forgotten timer stops after an hour over', () => {
+  const { E, clock, reopen } = rig();
+  E.setSettings({ overtime: true });
+  E.start(); const endAt = E.timer.endAt; clock.adv(8 * 60 * MIN);
+  const x = reopen(); const d = x.sync();
+  assert.equal(d.phase, 'focus'); assert.equal(x.history[0].duration, 85 * MIN); assert.equal(x.history[0].end, endAt + 60 * MIN);
+  assert.equal(x.timer.phase, 'short'); assert.equal(x.timer.status, 'idle');
+});
+test('overtime: turning it off mid-overtime ends the session, keeping the extra so far', () => {
+  const { E, clock } = rig();
+  E.setSettings({ overtime: true }); E.start(); clock.adv(25 * MIN); E.takeOvertimeAlert(); clock.adv(4 * MIN);
+  E.setSettings({ overtime: false });
+  const d = E.sync(); assert.equal(d.phase, 'focus'); assert.equal(E.history[0].duration, 29 * MIN);
+});
+test('overtime: breaks still end on time, and with it off focus ends exactly at zero', () => {
+  let { E, clock } = rig(); E.setSettings({ overtime: true });
+  E.skip(); E.start(); const endAt = E.timer.endAt; clock.adv(9 * MIN);
+  const d = E.sync(); assert.equal(d.phase, 'short'); assert.equal(d.at, endAt); assert.equal(E.timer.phase, 'focus');
+  ({ E, clock } = rig());
+  E.start(); clock.adv(40 * MIN); E.sync();
+  assert.equal(E.history[0].duration, 25 * MIN); assert.equal(E.history[0].overtime, undefined);
+});
+test('heatmap: whole weeks ending this week, levels follow the daily goal', () => {
+  const H = StillEngine.heatmap;
+  const at = (m, d, h) => new Date(2026, m, d, h, 0).getTime();
+  const now = at(10, 25, 12); // Wed 25 Nov 2026
+  const g = H([], now, 120);
+  assert.equal(g.weeks, 53); assert.equal(g.days.length, 53 * 7);
+  assert.equal(g.days[0].date.getDay(), 1, 'starts on a Monday');
+  assert.equal(g.days[g.todayIdx].key, StillEngine.dayKey(now)); assert.equal(g.todayIdx, 52 * 7 + 2);
+  assert.equal(g.days.filter(d => d.future).length, 4, 'Thu..Sun ahead');
+  const hist = [
+    { id: 'a', end: at(10, 25, 9), duration: 20 * MIN },  // today 20m -> under 25% of 2h
+    { id: 'b', end: at(10, 24, 9), duration: 45 * MIN },  // 45m -> under 50%
+    { id: 'c', end: at(10, 23, 9), duration: 90 * MIN },  // 90m -> under 100%
+    { id: 'd', end: at(10, 22, 9), duration: 60 * MIN }, { id: 'e', end: at(10, 22, 20), duration: 70 * MIN }, // 130m -> goal met
+    { id: 'f', end: at(10, 19, 9), duration: 25 * MIN },  // gap on the 20th and 21st
+    { id: 'g', end: new Date(2025, 0, 5, 9).getTime(), duration: 25 * MIN } // before the grid: ignored
+  ];
+  const s = H(hist, now, 120), byKey = k => s.days.find(d => d.key === k);
+  assert.deepEqual([25, 24, 23, 22, 21].map(d => byKey('2026-11-' + d).level), [1, 2, 3, 4, 0]);
+  assert.equal(byKey('2026-11-22').ms, 130 * MIN);
+  assert.equal(s.totalMs, 310 * MIN); assert.equal(s.activeDays, 5);
+  assert.equal(s.streak, 4); assert.equal(s.longest, 4);
+  assert.deepEqual([0, 1, 29, 30, 59, 60, 119, 120, 500].map(m => StillEngine.level(m * MIN, 120 * MIN)), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
+});
+test('heatmap: streak survives a today with nothing yet, breaks after a missed day', () => {
+  const H = StillEngine.heatmap;
+  const at = (d, h) => new Date(2026, 10, d, h, 0).getTime();
+  const hist = [{ id: 'a', end: at(23, 9), duration: MIN }, { id: 'b', end: at(24, 9), duration: MIN }];
+  assert.equal(H(hist, at(25, 8), 120).streak, 2, 'today empty so far');
+  assert.equal(H(hist, at(26, 8), 120).streak, 0, 'missed yesterday');
+  assert.equal(H(hist, at(26, 8), 120).longest, 2);
+});
+
 let fail = 0;
 for (const [n, f] of tests) { try { f(); console.log('✓', n); } catch (e) { fail++; console.log('✗', n, '\n   ', e.message); } }
 console.log(`\n${tests.length - fail}/${tests.length} passed`);

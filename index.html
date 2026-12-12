@@ -78,6 +78,9 @@ main{max-width:520px;margin:0 auto;padding:calc(var(--safe-t) + 12px) 22px calc(
 .buddy[hidden]{display:none}
 .buddy img{width:100%;height:100%;object-fit:contain;object-position:50% 100%;image-rendering:pixelated;animation:fade .45s var(--ease)}
 .buddy.idle{opacity:.4}
+.ringwrap.over .prog{animation:breathe 3.2s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:1}50%{opacity:.4}}
+.ringwrap.over .clock{color:var(--accent)}
 .ringwrap.gif .clock{font-size:clamp(36px,19cqw,64px)}
 .ringwrap.gif .state{margin-top:6px}
 
@@ -139,6 +142,32 @@ h2{font-size:15px;font-weight:500;margin:34px 0 12px;color:var(--ink)}
 .goalmark{position:absolute;left:0;right:0;border-top:1px dashed var(--line);pointer-events:none}
 .goalmark span{position:absolute;right:0;top:-18px;font-size:11px;color:var(--muted);background:var(--bg);padding-left:6px}
 .weeksum{display:flex;gap:28px;margin-top:18px}
+
+/* year heatmap */
+.heat{--cell:12px;--gap:3px;display:flex;gap:8px;margin-top:4px}
+.heat .days,.heat .grid{display:grid;grid-template-rows:16px repeat(7,var(--cell));row-gap:var(--gap)}
+.heat .days{flex:none;font-size:10px;line-height:var(--cell);color:var(--muted)}
+.heat .scroll{flex:1;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px}
+.heat .scroll::-webkit-scrollbar{display:none}
+.heat .grid{grid-auto-columns:var(--cell);column-gap:var(--gap);width:max-content}
+.heat .mo{grid-row:1;font-size:10px;line-height:12px;color:var(--muted);white-space:nowrap}
+.heat .c,.legend i{display:block;width:var(--cell,12px);height:var(--cell,12px);border-radius:3px}
+.heat .c{cursor:pointer;transition:transform .12s}
+.heat .c:active{transform:scale(.85)}
+.heat .c.future{background:none;cursor:default}
+.heat .c.now{box-shadow:0 0 0 1px var(--ink)}
+.heat .c.pick{box-shadow:0 0 0 1.5px var(--ink)}
+.l0{background:var(--surface);box-shadow:inset 0 0 0 1px rgba(255,255,255,.035)}
+.l1{background:color-mix(in srgb,var(--accent) 22%,var(--bg))}
+.l2{background:color-mix(in srgb,var(--accent) 44%,var(--bg))}
+.l3{background:color-mix(in srgb,var(--accent) 70%,var(--bg))}
+.l4{background:var(--accent)}
+.heatfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;font-size:13px;color:var(--muted)}
+.heatfoot b{color:var(--ink);font-weight:500}
+.legend{display:flex;align-items:center;gap:3px;font-size:11px;flex:none}
+.legend i{--cell:10px}
+.legend span{margin:0 3px}
+.heatfigs{margin-top:18px}
 
 /* history */
 .hist{list-style:none;margin:0;padding:0}
@@ -314,6 +343,21 @@ main{padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px
       <div class="fig"><b id="w-avg">0m</b><span>Daily average</span></div>
     </div>
 
+    <h2>This year</h2>
+    <div class="heat">
+      <div class="days" aria-hidden="true"><span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span></div>
+      <div class="scroll" id="heat-scroll"><div class="grid" id="heat" role="img" aria-label="Focus time per day over the past year"></div></div>
+    </div>
+    <div class="heatfoot">
+      <span id="heat-pick" aria-live="polite"></span>
+      <span class="legend" aria-hidden="true"><span>Less</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>More</span></span>
+    </div>
+    <div class="figs heatfigs">
+      <div class="fig"><b id="y-total">0m</b><span>Past year</span></div>
+      <div class="fig"><b id="y-days">0</b><span>Active days</span></div>
+      <div class="fig"><b id="y-streak">0</b><span>Day streak</span></div>
+    </div>
+
     <h2>Recent sessions</h2>
     <ul class="hist" id="hist"></ul>
     <button class="more" id="hist-more" type="button" hidden>Show more</button>
@@ -333,6 +377,7 @@ main{padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px
     <h2>Session behaviour</h2>
     <div class="group">
       <div class="set"><div class="lab"><div>Manual transitions</div><small>When a session ends, the next one waits for you to press Start.</small></div><span class="fixed">Always on</span></div>
+      <div class="set"><div class="lab"><div>Keep counting after focus ends</div><small>When focus time is up, the timer counts on past zero until you press Finish. The extra time counts toward your statistics. Stops on its own after an hour over.</small></div><button class="switch" id="sw-over" role="switch" aria-checked="false" aria-label="Keep counting after focus ends"></button></div>
       <div class="set"><div class="lab"><div>Notify when a session ends</div><small id="notify-hint">Shows a system notification where your browser allows it.</small></div><button class="switch" id="sw-notify" role="switch" aria-checked="false" aria-label="Notify when a session ends"></button></div>
       <div class="set"><div class="lab"><div>Show animation</div><small>A little companion inside the timer: typing while you focus, listening to music on breaks.</small></div><button class="switch" id="sw-gif" role="switch" aria-checked="true" aria-label="Show animation"></button></div>
       <div class="set"><div class="lab"><div>Chime and vibration</div><small>A soft sound when a session ends while Still is open.</small></div><button class="switch" id="sw-sound" role="switch" aria-checked="true" aria-label="Chime and vibration"></button></div>
@@ -367,9 +412,9 @@ main{padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px
 <script>
 /* Still timer engine. No DOM access: the clock and storage are injected so it can be tested. */
 var StillEngine = (function () {
-  var DEFAULTS = { focus: 25, short: 5, long: 15, rounds: 4, goal: 120, notify: false, sound: true, gif: true };
+  var DEFAULTS = { focus: 25, short: 5, long: 15, rounds: 4, goal: 120, notify: false, sound: true, gif: true, overtime: false };
   var LIMITS = { focus: [1, 120], short: [1, 60], long: [1, 90], rounds: [1, 12], goal: [5, 960] };
-  var MIN = 60000, HISTORY_CAP = 5000;
+  var MIN = 60000, HISTORY_CAP = 5000, OVER_CAP = 60 * MIN; // overtime stops on its own after an hour, so a forgotten timer can't log a whole night
 
   function clampSetting(key, v) {
     var lim = LIMITS[key];
@@ -385,6 +430,7 @@ var StillEngine = (function () {
     s.notify = typeof raw.notify === 'boolean' ? raw.notify : DEFAULTS.notify;
     s.sound = typeof raw.sound === 'boolean' ? raw.sound : DEFAULTS.sound;
     s.gif = typeof raw.gif === 'boolean' ? raw.gif : DEFAULTS.gif;
+    s.overtime = typeof raw.overtime === 'boolean' ? raw.overtime : DEFAULTS.overtime;
     return s;
   }
   var seq = 0;
@@ -434,20 +480,47 @@ var StillEngine = (function () {
       return fresh('focus', 1);
     }
 
-    /* If a running session has passed its end time, complete it exactly once. */
-    function sync() {
-      if (timer.status !== 'running' || now() < timer.endAt) return null;
-      var done = timer, endedAt = done.endAt, recorded = false;
+    /* Overtime: a running focus session past its end time keeps counting up while the setting is on. */
+    function pastEnd() { return timer.status === 'running' && timer.phase === 'focus' && now() >= timer.endAt; }
+    function inOvertime() { return pastEnd() && settings.overtime && now() < timer.endAt + OVER_CAP; }
+    function over() { return pastEnd() ? Math.min(now() - timer.endAt, OVER_CAP) : 0; }
+
+    function complete(endedAt) {
+      var done = timer, recorded = false;
       if (done.phase === 'focus' && !history.some(function (h) { return h.id === done.id; })) {
-        history.push({ id: done.id, type: 'focus', duration: done.duration, start: done.startedAt, end: endedAt, task: task || '' });
+        var extra = Math.max(0, endedAt - done.endAt);
+        var entry = { id: done.id, type: 'focus', duration: done.duration + extra, start: done.startedAt, end: endedAt, task: task || '' };
+        if (extra) entry.overtime = extra;
+        history.push(entry);
         if (history.length > HISTORY_CAP) history = history.slice(-HISTORY_CAP);
         saveHistory(); // history is written before the timer, and deduped by id, so a crash between the two can't double count
         recorded = true;
       }
       timer = nextAfter(done);
-      timer.ended = { phase: done.phase, at: endedAt };
+      timer.ended = { phase: done.phase, at: endedAt, overtime: Math.max(0, endedAt - done.endAt) };
       saveTimer();
       return { phase: done.phase, at: endedAt, next: timer.phase, recorded: recorded };
+    }
+
+    /* If a running session has passed its end time, complete it exactly once. */
+    function sync() {
+      if (timer.status !== 'running' || now() < timer.endAt) return null;
+      if (inOvertime()) return null;
+      // overtime that was on (or still is, but hit the cap) keeps the extra time; otherwise it ends exactly on time
+      var keepsExtra = timer.phase === 'focus' && (settings.overtime || !!timer.over);
+      return complete(keepsExtra ? Math.min(now(), timer.endAt + OVER_CAP) : timer.endAt);
+    }
+    /* Returns the end time once, the first time a session is seen running into overtime. */
+    function takeOvertimeAlert() {
+      if (!inOvertime() || timer.over) return null;
+      timer.over = true; saveTimer();
+      return { at: timer.endAt };
+    }
+    /* Ends an overtime session now, counting the extra time. */
+    function finish() {
+      var d = sync();
+      if (d) return d;
+      return inOvertime() ? complete(now()) : null;
     }
 
     function start() {
@@ -462,18 +535,18 @@ var StillEngine = (function () {
     }
     function pause() {
       if (timer.status !== 'running') return;
-      if (sync()) return;
+      if (sync() || inOvertime()) return; // overtime ends with finish(), not pause
       timer.remaining = Math.max(0, timer.endAt - now());
       timer.status = 'paused'; timer.endAt = null;
       saveTimer();
     }
     function reset() {
-      sync();
+      if (finish()) return; // time already ran out: keep the work, never throw it away
       timer = fresh(timer.phase, timer.round);
       saveTimer();
     }
     function skip() {
-      if (sync()) return;
+      if (finish()) return;
       timer = nextAfter(timer); // unfinished sessions are never recorded
       saveTimer();
     }
@@ -493,7 +566,8 @@ var StillEngine = (function () {
 
     load();
     return {
-      sync: sync, start: start, pause: pause, reset: reset, skip: skip,
+      sync: sync, start: start, pause: pause, reset: reset, skip: skip, finish: finish,
+      over: over, inOvertime: inOvertime, takeOvertimeAlert: takeOvertimeAlert,
       setSettings: setSettings, setTask: setTask, clearHistory: clearHistory, dismissEnded: dismissEnded,
       reload: load, remaining: remaining,
       get timer() { return timer; }, get settings() { return settings; },
@@ -523,7 +597,39 @@ var StillEngine = (function () {
     };
   }
 
-  return { create: create, stats: stats, clampSetting: clampSetting, DEFAULTS: DEFAULTS, LIMITS: LIMITS, dayKey: dayKey };
+  /* Year grid for the contribution graph: whole weeks (Mon..Sun) ending with the current one.
+     Level 0..4 is how much of the daily goal was reached: none, under 25%, under 50%, under 100%, goal met. */
+  function level(ms, goalMs) {
+    if (!(ms > 0)) return 0;
+    var f = ms / goalMs;
+    return f < 0.25 ? 1 : f < 0.5 ? 2 : f < 1 ? 3 : 4;
+  }
+  function heatmap(history, nowTs, goalMin, weeks) {
+    weeks = weeks || 53;
+    var goalMs = goalMin * MIN, totals = {}, i;
+    history.forEach(function (h) { var k = dayKey(h.end); totals[k] = (totals[k] || 0) + h.duration; });
+    var first = weekStart(nowTs); first.setDate(first.getDate() - (weeks - 1) * 7);
+    var todayK = dayKey(nowTs), days = [], past = true, totalMs = 0, active = 0, run = 0, longest = 0, todayIdx = -1;
+    for (i = 0; i < weeks * 7; i++) {
+      var d = new Date(first); d.setDate(first.getDate() + i);
+      var k = dayKey(d.getTime()), ms = past ? (totals[k] || 0) : 0;
+      days.push({ key: k, date: d, ms: ms, level: level(ms, goalMs), future: !past });
+      if (past) {
+        totalMs += ms;
+        if (ms > 0) { active++; run++; if (run > longest) longest = run; } else if (k !== todayK) run = 0;
+      }
+      if (k === todayK) { todayIdx = i; past = false; }
+    }
+    // the streak is still alive if today has nothing yet but yesterday did
+    var streak = 0;
+    for (i = todayIdx; i >= 0; i--) {
+      if (days[i].ms > 0) streak++;
+      else if (i !== todayIdx) break;
+    }
+    return { days: days, weeks: weeks, todayIdx: todayIdx, totalMs: totalMs, activeDays: active, streak: streak, longest: longest, goalMs: goalMs };
+  }
+
+  return { create: create, stats: stats, heatmap: heatmap, level: level, clampSetting: clampSetting, DEFAULTS: DEFAULTS, LIMITS: LIMITS, dayKey: dayKey };
 })();
 </script>
 <!-- ENGINE:END -->
@@ -546,6 +652,7 @@ var StillEngine = (function () {
 
   /* ---------- formatting ---------- */
   const clock = ms => { const s = Math.ceil(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  const up = ms => { const s = Math.floor(ms / 1000); return '+' + String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
   const dur = ms => { const m = Math.round(ms / 60000); if (m < 60) return m + 'm'; const h = Math.floor(m / 60), r = m % 60; return r ? h + 'h ' + r + 'm' : h + 'h'; };
   const short = ms => { const m = Math.round(ms / 60000); return m < 60 ? m + 'm' : (m / 60).toFixed(m % 60 ? 1 : 0) + 'h'; };
   const timeOf = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -571,30 +678,32 @@ var StillEngine = (function () {
   /* ---------- focus screen ---------- */
   let lastPhase = null;
   function renderTimer() {
-    const t = E.timer, s = E.settings, rem = E.remaining();
-    $('clock').textContent = clock(rem);
-    prog.style.strokeDashoffset = C * (1 - (t.duration ? rem / t.duration : 0));
+    const t = E.timer, s = E.settings, rem = E.remaining(), ot = E.inOvertime();
+    $('clock').textContent = ot ? up(E.over()) : clock(rem);
+    $('clock').setAttribute('aria-label', ot ? 'Overtime' : 'Time remaining');
+    prog.style.strokeDashoffset = ot ? 0 : C * (1 - (t.duration ? rem / t.duration : 0));
+    $('ring').classList.toggle('over', ot);
     const ph = $('phase');
     if (lastPhase !== t.phase) { ph.textContent = NAMES[t.phase]; if (lastPhase) { ph.classList.remove('swap'); void ph.offsetWidth; ph.classList.add('swap'); } lastPhase = t.phase; }
     $('round').textContent = 'Session ' + Math.min(t.round, s.rounds) + ' of ' + s.rounds;
     let dots = '';
     for (let i = 1; i <= s.rounds; i++) dots += '<i class="' + (i < t.round || (i === t.round && t.phase !== 'focus') ? 'done' : i === t.round ? 'now' : '') + '"></i>';
     $('dots').innerHTML = dots;
-    $('state').textContent = t.status === 'running' ? 'Ends at ' + timeOf(t.endAt) : t.status === 'paused' ? 'Paused' : t.phase === 'focus' ? 'Ready to focus' : 'Ready for a break';
+    $('state').textContent = ot ? 'Overtime since ' + timeOf(t.endAt) : t.status === 'running' ? 'Ends at ' + timeOf(t.endAt) : t.status === 'paused' ? 'Paused' : t.phase === 'focus' ? 'Ready to focus' : 'Ready for a break';
     $('ring').classList.toggle('paused', t.status === 'paused');
     renderBuddy(t);
     const main = $('btn-main');
-    main.textContent = t.status === 'running' ? 'Pause' : t.status === 'paused' ? 'Resume' : 'Start';
-    main.classList.toggle('soft', t.status === 'running');
-    $('btn-reset').disabled = t.status === 'idle';
+    main.textContent = ot ? 'Finish' : t.status === 'running' ? 'Pause' : t.status === 'paused' ? 'Resume' : 'Start';
+    main.classList.toggle('soft', t.status === 'running' && !ot);
+    $('btn-reset').disabled = t.status === 'idle' || ot;
     const note = $('note');
     if (t.ended) {
       note.textContent = t.ended.phase === 'focus'
-        ? 'Focus complete at ' + timeOf(t.ended.at) + '. Your ' + NAMES[t.phase].toLowerCase() + ' is ready when you are.'
+        ? 'Focus complete at ' + timeOf(t.ended.at) + (t.ended.overtime >= 60000 ? ', with ' + dur(t.ended.overtime) + ' overtime' : '') + '. Your ' + NAMES[t.phase].toLowerCase() + ' is ready when you are.'
         : 'Break over. Press Start when you’re ready to focus.';
       note.classList.add('show');
     } else note.classList.remove('show');
-    document.title = t.status === 'running' ? clock(rem) + ' · ' + NAMES[t.phase] + ' – Still' : 'Still';
+    document.title = ot ? up(E.over()) + ' · Overtime – Still' : t.status === 'running' ? clock(rem) + ' · ' + NAMES[t.phase] + ' – Still' : 'Still';
   }
   let buddySrc = '';
   function renderBuddy(t) {
@@ -631,16 +740,26 @@ var StillEngine = (function () {
     clearTimeout(loopT); clearTimeout(endT);
     const done = E.sync();
     if (done) onComplete(done);
+    const al = E.takeOvertimeAlert();
+    if (al) onOvertime(al);
     renderTimer();
     if (E.timer.status === 'running') {
       if (!document.hidden) loopT = setTimeout(tick, 250);
-      endT = setTimeout(tick, E.remaining() + 30); // fires even when hidden, if the browser lets it
+      const wait = E.inOvertime() ? E.timer.endAt + 3600000 - Date.now() : E.remaining(); // in overtime, wake for the one-hour stop
+      endT = setTimeout(tick, Math.max(0, wait) + 30); // fires even when hidden, if the browser lets it
     }
   }
   ['visibilitychange', 'focus', 'pageshow'].forEach(ev => addEventListener(ev, () => { if (!document.hidden) { renderToday(); tick(); } }));
   addEventListener('storage', e => { if (e.key && e.key.startsWith('still.v1.')) { E.reload(); renderAll(); tick(); } });
 
-  function onComplete(done) {
+  function onOvertime(al) {
+    const ring = $('ring'); ring.classList.remove('done'); void ring.offsetWidth; ring.classList.add('done');
+    const fresh = Date.now() - al.at < 90000;
+    if (!$('v-focus').classList.contains('on')) toast('Focus time is up. Still counting until you press Finish.');
+    if (fresh && E.settings.sound) { chime(); try { navigator.vibrate && navigator.vibrate([90, 70, 90]); } catch (e) {} }
+    if (fresh && E.settings.notify) notify('Focus time is up', 'Still counting. Press Finish when you’re done.');
+  }
+  function onComplete(done, quiet) {
     renderToday();
     if ($('v-stats').classList.contains('on')) renderStats();
     const ring = $('ring'); ring.classList.remove('done'); void ring.offsetWidth; ring.classList.add('done');
@@ -648,9 +767,11 @@ var StillEngine = (function () {
     const msg = done.phase === 'focus' ? 'Focus session complete' : 'Break complete';
     const body = done.phase === 'focus' ? 'Your ' + NAMES[done.next].toLowerCase() + ' is ready.' : 'Ready for the next focus session.';
     if (!$('v-focus').classList.contains('on')) toast(msg + '. ' + body);
+    if (quiet) return; // you ended it yourself: no chime needed
     if (fresh && E.settings.sound) { chime(); try { navigator.vibrate && navigator.vibrate([90, 70, 90]); } catch (e) {} }
     if (fresh && E.settings.notify) notify(msg, body);
   }
+  function finishNow() { const d = E.finish(); if (d) onComplete(d, true); tick(); }
 
   /* ---------- sound + notifications ---------- */
   let actx = null;
@@ -681,6 +802,7 @@ var StillEngine = (function () {
   $('btn-main').addEventListener('click', () => {
     unlockAudio();
     const s = E.timer.status;
+    if (E.inOvertime()) return finishNow();
     if (s === 'running') E.pause();
     else {
       const wasIdle = s === 'idle';
@@ -697,6 +819,7 @@ var StillEngine = (function () {
   $('btn-skip').addEventListener('click', () => {
     const go = () => { E.skip(); tick(); };
     const t = E.timer;
+    if (E.inOvertime()) return finishNow();
     if (t.phase === 'focus' && inProgress()) confirmDlg('Skip this focus session?', 'It ends now and won’t be counted as completed.', 'Skip', go);
     else go();
   });
@@ -741,12 +864,49 @@ var StillEngine = (function () {
     $('w-total').textContent = dur(st.weekMs);
     $('w-avg').textContent = dur(st.avgMs);
 
+    renderHeat();
+
     const h = E.history.slice().sort((a, b) => b.end - a.end);
     $('hist').innerHTML = h.length ? h.slice(0, histShown).map(x =>
-      '<li><div class="t"><div class="' + (x.task ? '' : 'none') + '">' + esc(x.task || 'Focus session') + '</div><small>' + esc(whenOf(x.end)) + '</small></div><span class="m">' + dur(x.duration) + '</span></li>').join('')
+      '<li><div class="t"><div class="' + (x.task ? '' : 'none') + '">' + esc(x.task || 'Focus session') + '</div><small>' + esc(whenOf(x.end)) + (x.overtime >= 60000 ? ' · ' + dur(x.overtime) + ' overtime' : '') + '</small></div><span class="m">' + dur(x.duration) + '</span></li>').join('')
       : '<li class="empty">No completed sessions yet. Finish a focus session and it will appear here.</li>';
     $('hist-more').hidden = h.length <= histShown;
   }
+  let heat = null, heatPick = -1, heatScrolled = false;
+  const dayName = d => d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  function heatLabel(i) {
+    const d = heat.days[i];
+    return esc(i === heat.todayIdx ? 'Today' : dayName(d.date)) + ' · <b>' + (d.ms ? dur(d.ms) : 'No') + '</b> focus' + (d.level === 4 ? ', goal met' : '');
+  }
+  function renderHeat() {
+    heat = StillEngine.heatmap(E.history, Date.now(), E.settings.goal);
+    if (heatPick < 0 || heatPick > heat.todayIdx) heatPick = heat.todayIdx;
+    let html = '', lastMo = -9;
+    for (let w = 0; w < heat.weeks; w++) {
+      for (let r = 0; r < 7; r++) {
+        const i = w * 7 + r, d = heat.days[i];
+        if (d.date.getDate() === 1 && !d.future && w - lastMo >= 3) { html += '<span class="mo" style="grid-column:' + (w + 1) + '/span 3">' + d.date.toLocaleDateString([], { month: 'short' }) + '</span>'; lastMo = w; }
+        html += '<i class="c ' + (d.future ? 'future' : 'l' + d.level) + (i === heat.todayIdx ? ' now' : '') + (i === heatPick ? ' pick' : '') + '" data-i="' + i + '" style="grid-column:' + (w + 1) + ';grid-row:' + (r + 2) + '"' +
+          (d.future ? '' : ' title="' + esc(dayName(d.date) + ': ' + (d.ms ? dur(d.ms) : 'no focus')) + '"') + '></i>';
+      }
+    }
+    $('heat').innerHTML = html;
+    $('heat').setAttribute('aria-label', 'Focus time per day over the past year: ' + dur(heat.totalMs) + ' on ' + heat.activeDays + ' days. Darker squares mean more focus, the darkest means the daily goal was met.');
+    $('heat-pick').innerHTML = heatLabel(heatPick);
+    $('y-total').textContent = heat.totalMs >= 100 * 3600000 ? Math.round(heat.totalMs / 3600000) + 'h' : dur(heat.totalMs);
+    $('y-days').textContent = heat.activeDays;
+    $('y-streak').textContent = heat.streak;
+    $('y-streak').parentElement.title = 'Longest: ' + heat.longest + (heat.longest === 1 ? ' day' : ' days');
+    if (!heatScrolled) { const sc = $('heat-scroll'); sc.scrollLeft = sc.scrollWidth; heatScrolled = true; }
+  }
+  $('heat').addEventListener('click', e => {
+    const c = e.target.closest('.c'); if (!c || c.classList.contains('future')) return;
+    heatPick = Number(c.dataset.i);
+    $('heat').querySelectorAll('.pick').forEach(x => x.classList.remove('pick')); c.classList.add('pick');
+    $('heat-pick').innerHTML = heatLabel(heatPick);
+  });
+  addEventListener('hashchange', () => { heatScrolled = false; heatPick = -1; });
+
   $('hist-more').addEventListener('click', () => { histShown += 30; renderStats(); });
 
   /* ---------- settings screen ---------- */
@@ -773,6 +933,7 @@ var StillEngine = (function () {
     FIELDS.forEach(([, k]) => { $('f-' + k).value = E.settings[k]; hint(k); });
     $('sw-sound').setAttribute('aria-checked', E.settings.sound);
     $('sw-gif').setAttribute('aria-checked', E.settings.gif);
+    $('sw-over').setAttribute('aria-checked', E.settings.overtime);
     const sup = notifSupported();
     const granted = sup && Notification.permission === 'granted';
     $('sw-notify').setAttribute('aria-checked', E.settings.notify && granted);
@@ -799,6 +960,7 @@ var StillEngine = (function () {
     f.addEventListener('keydown', e => { if (e.key === 'Enter') f.blur(); });
   });
   $('sw-gif').addEventListener('click', () => { E.setSettings({ gif: !E.settings.gif }); renderPrefs(); renderTimer(); });
+  $('sw-over').addEventListener('click', () => { E.setSettings({ overtime: !E.settings.overtime }); renderPrefs(); tick(); });
   $('sw-sound').addEventListener('click', () => { unlockAudio(); E.setSettings({ sound: !E.settings.sound }); renderPrefs(); if (E.settings.sound) chime(); });
   $('sw-notify').addEventListener('click', async () => {
     if (E.settings.notify && notifSupported() && Notification.permission === 'granted') { E.setSettings({ notify: false }); return renderPrefs(); }
