@@ -97,6 +97,19 @@ main{max-width:520px;margin:0 auto;padding:calc(var(--safe-t) + 12px) 22px calc(
 .taskedit input:focus{border-color:var(--accent)}
 .taskedit .iconbtn{flex:none}
 
+.recent{display:flex;justify-content:safe center;gap:8px;min-height:44px;align-items:center;overflow-x:auto;scrollbar-width:none}
+.recent::-webkit-scrollbar{display:none}
+.recent[hidden]{display:none}
+.recent.off{visibility:hidden}
+.recent button{flex:none;min-height:44px;max-width:56%;display:flex;align-items:center}
+.recent button:focus-visible{outline:none}
+.recent button:focus-visible span{outline:2px solid var(--accent);outline-offset:-1px}
+/* short phones: a slightly smaller ring makes room for the recent tasks, so Start stays in view */
+@media (orientation:portrait) and (max-height:740px){.ringwrap:has(~.recent:not([hidden])){width:min(76vw,33dvh,320px)}}
+.recent span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:30px;padding:0 13px;border-radius:16px;border:1px solid var(--line);color:var(--muted);transition:background .2s,color .2s}
+.recent button:hover span{color:var(--ink)}
+.recent button:active span{background:var(--surface)}
+
 /* banner */
 .note{text-align:center;font-size:14px;color:var(--accent);min-height:0;margin:0 auto;max-width:340px;opacity:0;transition:opacity .4s}
 .note:not(.show){height:0;overflow:hidden}
@@ -142,6 +155,16 @@ h2{font-size:15px;font-weight:500;margin:34px 0 12px;color:var(--ink)}
 .goalmark{position:absolute;left:0;right:0;border-top:1px dashed var(--line);pointer-events:none}
 .goalmark span{position:absolute;right:0;top:-18px;font-size:11px;color:var(--muted);background:var(--bg);padding-left:6px}
 .weeksum{display:flex;gap:28px;margin-top:18px}
+
+/* time per task */
+.tasks{list-style:none;margin:0;padding:0}
+.tasks li{padding:9px 0}
+.tasks .row{display:flex;justify-content:space-between;gap:16px;font-size:15px}
+.tasks .row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tasks .row span:last-child{flex:none;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tasks .none .row span:first-child{color:var(--muted)}
+.tasks .bar{margin-top:8px}
+.tasks .none .bar i{background:var(--muted)}
 
 /* year heatmap */
 .heat{--cell:12px;--gap:3px;display:flex;gap:8px;margin-top:4px}
@@ -198,6 +221,7 @@ h2{font-size:15px;font-weight:500;margin:34px 0 12px;color:var(--ink)}
 .step input:focus{border-color:var(--accent)}
 .step input::-webkit-inner-spin-button,.step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .switch{position:relative;width:52px;height:32px;flex:none;border-radius:16px;background:var(--line);transition:background .2s}
+.switch:disabled{opacity:.4;cursor:default}
 .switch::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:var(--ink);transition:transform .2s var(--ease)}
 .switch[aria-checked=true]{background:var(--accent)}
 .switch[aria-checked=true]::after{transform:translateX(20px);background:#101116}
@@ -242,18 +266,20 @@ main{padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px
   nav a{flex-direction:row;gap:8px;font-size:13px}
   nav a svg{width:20px;height:20px}
   #v-focus.on{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:clamp(24px,6vw,64px);align-items:center;
-    grid-template-areas:"ring top" "ring session" "ring task" "ring note" "ring controls" "ring today";
-    grid-template-rows:auto auto auto auto auto auto;align-content:center;min-height:calc(100dvh - var(--nav) - var(--safe-b) - var(--safe-t) - 32px)}
+    grid-template-areas:"ring top" "ring session" "ring task" "ring recent" "ring note" "ring controls" "ring today";
+    grid-template-rows:repeat(7,auto);align-content:center;min-height:calc(100dvh - var(--nav) - var(--safe-b) - var(--safe-t) - 32px)}
   #v-focus .top{grid-area:top;min-height:44px}
   #v-focus .session{grid-area:session;text-align:left;margin-top:6px}
   #v-focus .round{justify-content:flex-start}
   #v-focus .ringwrap{grid-area:ring;width:min(calc(100dvh - var(--nav) - var(--safe-b) - var(--safe-t) - 48px),44vw,340px);margin:0}
   #v-focus .task{grid-area:task;justify-content:flex-start;margin-top:8px}
   #v-focus .taskbtn{padding-left:0}
+  #v-focus .recent{grid-area:recent;justify-content:flex-start;min-height:36px}
+  #v-focus .recent button{min-height:36px}
   #v-focus .note{grid-area:note;text-align:left;margin-left:0;max-width:none}
   #v-focus .note.show{margin-top:4px}
-  #v-focus .controls{grid-area:controls;justify-content:flex-start;gap:18px;margin-top:12px}
-  #v-focus .today{grid-area:today;margin-top:16px;padding-top:12px}
+  #v-focus .controls{grid-area:controls;justify-content:flex-start;gap:18px;margin-top:8px}
+  #v-focus .today{grid-area:today;margin-top:12px;padding-top:10px}
   .toast{bottom:calc(var(--nav) + var(--safe-b) + 10px)}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -304,6 +330,8 @@ main{padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px
       </form>
     </div>
 
+    <div class="recent" id="recent" role="group" aria-label="Recent tasks" hidden></div>
+
     <p class="note" id="note" role="status"></p>
 
     <div class="controls">
@@ -343,6 +371,10 @@ main{padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px
       <div class="fig"><b id="w-avg">0m</b><span>Daily average</span></div>
     </div>
 
+    <h2>Tasks this week</h2>
+    <ul class="tasks" id="w-tasks"></ul>
+    <button class="more" id="tasks-more" type="button" hidden>Show all</button>
+
     <h2>This year</h2>
     <div class="heat">
       <div class="days" aria-hidden="true"><span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span></div>
@@ -378,6 +410,7 @@ main{padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px
     <div class="group">
       <div class="set"><div class="lab"><div>Manual transitions</div><small>When a session ends, the next one waits for you to press Start.</small></div><span class="fixed">Always on</span></div>
       <div class="set"><div class="lab"><div>Keep counting after focus ends</div><small>When focus time is up, the timer counts on past zero until you press Finish. The extra time counts toward your statistics. Stops on its own after an hour over.</small></div><button class="switch" id="sw-over" role="switch" aria-checked="false" aria-label="Keep counting after focus ends"></button></div>
+      <div class="set"><div class="lab"><div>Keep the screen awake</div><small id="awake-hint"></small></div><button class="switch" id="sw-awake" role="switch" aria-checked="false" aria-label="Keep the screen awake while focusing"></button></div>
       <div class="set"><div class="lab"><div>Notify when a session ends</div><small id="notify-hint">Shows a system notification where your browser allows it.</small></div><button class="switch" id="sw-notify" role="switch" aria-checked="false" aria-label="Notify when a session ends"></button></div>
       <div class="set"><div class="lab"><div>Show animation</div><small>A little companion inside the timer: typing while you focus, listening to music on breaks.</small></div><button class="switch" id="sw-gif" role="switch" aria-checked="true" aria-label="Show animation"></button></div>
       <div class="set"><div class="lab"><div>Chime and vibration</div><small>A soft sound when a session ends while Still is open.</small></div><button class="switch" id="sw-sound" role="switch" aria-checked="true" aria-label="Chime and vibration"></button></div>
@@ -385,9 +418,12 @@ main{padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px
 
     <h2>Data</h2>
     <div class="group">
+      <div class="set"><button class="linkbtn" id="btn-backup" type="button">Back up to a file</button></div>
+      <div class="set"><button class="linkbtn" id="btn-restore" type="button">Restore from a backup</button><input id="restore-file" type="file" accept=".json,application/json" hidden></div>
       <div class="set"><button class="linkbtn" id="btn-defaults" type="button">Restore default settings</button></div>
       <div class="set"><button class="linkbtn danger" id="btn-clear" type="button">Clear session history</button></div>
     </div>
+    <p class="fine">Your history lives only in this browser, so save a backup now and then. Restoring adds missing sessions without removing any, so you can also use it to combine two devices.</p>
 
     <h2>About</h2>
     <p class="fine">Still keeps everything on this device. No account, nothing sent anywhere.</p>
@@ -412,9 +448,9 @@ main{padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px
 <script>
 /* Still timer engine. No DOM access: the clock and storage are injected so it can be tested. */
 var StillEngine = (function () {
-  var DEFAULTS = { focus: 25, short: 5, long: 15, rounds: 4, goal: 120, notify: false, sound: true, gif: true, overtime: false };
+  var DEFAULTS = { focus: 25, short: 5, long: 15, rounds: 4, goal: 120, notify: false, sound: true, gif: true, overtime: false, awake: false };
   var LIMITS = { focus: [1, 120], short: [1, 60], long: [1, 90], rounds: [1, 12], goal: [5, 960] };
-  var MIN = 60000, HISTORY_CAP = 5000, OVER_CAP = 60 * MIN; // overtime stops on its own after an hour, so a forgotten timer can't log a whole night
+  var MIN = 60000, HISTORY_CAP = 5000, BACKUP_FORMAT = 1, OVER_CAP = 60 * MIN; // overtime stops on its own after an hour, so a forgotten timer can't log a whole night
 
   function clampSetting(key, v) {
     var lim = LIMITS[key];
@@ -431,12 +467,26 @@ var StillEngine = (function () {
     s.sound = typeof raw.sound === 'boolean' ? raw.sound : DEFAULTS.sound;
     s.gif = typeof raw.gif === 'boolean' ? raw.gif : DEFAULTS.gif;
     s.overtime = typeof raw.overtime === 'boolean' ? raw.overtime : DEFAULTS.overtime;
+    s.awake = typeof raw.awake === 'boolean' ? raw.awake : DEFAULTS.awake;
     return s;
   }
   var seq = 0;
   function uid(now) { seq = (seq + 1) % 1e6; return now.toString(36) + '-' + seq.toString(36) + '-' + Math.random().toString(36).slice(2, 7); }
   function validEntry(h) {
     return h && typeof h.id === 'string' && isFinite(h.end) && isFinite(h.duration) && h.duration > 0;
+  }
+
+  function cleanTask(v) { return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 80); }
+  /* An entry from a backup file, rebuilt field by field. The file may have been edited or damaged, so nothing is taken on trust. */
+  var LONGEST = LIMITS.focus[1] * MIN + OVER_CAP;
+  function importEntry(h, nowTs) {
+    var num = function (v) { return typeof v === 'number' && isFinite(v) && v > 0; };
+    if (!h || typeof h !== 'object' || typeof h.id !== 'string' || !h.id || h.id.length > 64) return null;
+    if (!num(h.end) || h.end > nowTs + 24 * 60 * MIN || !num(h.duration) || h.duration > LONGEST) return null;
+    var e = { id: h.id, type: 'focus', duration: h.duration, start: num(h.start) && h.start <= h.end ? h.start : h.end - h.duration, end: h.end,
+      task: typeof h.task === 'string' ? cleanTask(h.task) : '' };
+    if (num(h.overtime) && h.overtime < h.duration) e.overtime = h.overtime;
+    return e;
   }
 
   function create(opts) {
@@ -560,8 +610,45 @@ var StillEngine = (function () {
       if (timer.status === 'idle') { timer.duration = durationFor(timer.phase); timer.remaining = timer.duration; }
       saveTimer();
     }
-    function setTask(v) { task = String(v || '').replace(/\s+/g, ' ').trim().slice(0, 80); store.set('task', task); }
+    function setTask(v) { task = cleanTask(v); store.set('task', task); }
     function clearHistory() { history = []; saveHistory(); }
+    function wantsAwake() { return settings.awake && timer.status === 'running' && timer.phase === 'focus'; }
+
+    /* Backup: everything worth keeping, as plain data. A running timer is left out on purpose. */
+    function exportData() { return { app: 'still', format: BACKUP_FORMAT, savedAt: now(), settings: settings, history: history }; }
+    function missing(entries) {
+      var have = new Set(history.map(function (h) { return h.id; }));
+      return entries.filter(function (h) { return !have.has(h.id); });
+    }
+    /* Checks a backup file without changing anything. Returns null when it isn't one this version can read. */
+    function readBackup(text) {
+      var b; try { b = JSON.parse(text); } catch (e) { return null; }
+      if (!b || b.app !== 'still' || !(b.format >= 1 && b.format <= BACKUP_FORMAT) || !Array.isArray(b.history)) return null;
+      var seen = new Set(), entries = [];
+      b.history.forEach(function (raw) {
+        var h = importEntry(raw, now());
+        if (h && !seen.has(h.id)) { seen.add(h.id); entries.push(h); }
+      });
+      return {
+        savedAt: typeof b.savedAt === 'number' && Math.abs(b.savedAt) <= 8.64e15 ? b.savedAt : null,
+        total: entries.length, added: missing(entries).length, history: entries,
+        settings: b.settings && typeof b.settings === 'object' ? cleanSettings(b.settings) : null
+      };
+    }
+    /* Adds the sessions this device doesn't have; never removes any. Returns how many were added. */
+    function restore(b) {
+      var add = missing(b.history);
+      if (add.length) {
+        history = history.concat(add).sort(function (x, y) { return x.end - y.end; }).slice(-HISTORY_CAP);
+        saveHistory();
+      }
+      if (b.settings) {
+        var patch = {}, k;
+        for (k in b.settings) if (k !== 'notify') patch[k] = b.settings[k]; // notification permission belongs to each device
+        setSettings(patch);
+      }
+      return add.length;
+    }
     function dismissEnded() { if (timer.ended) { timer.ended = null; saveTimer(); } }
 
     load();
@@ -569,6 +656,7 @@ var StillEngine = (function () {
       sync: sync, start: start, pause: pause, reset: reset, skip: skip, finish: finish,
       over: over, inOvertime: inOvertime, takeOvertimeAlert: takeOvertimeAlert,
       setSettings: setSettings, setTask: setTask, clearHistory: clearHistory, dismissEnded: dismissEnded,
+      wantsAwake: wantsAwake, exportData: exportData, readBackup: readBackup, restore: restore,
       reload: load, remaining: remaining,
       get timer() { return timer; }, get settings() { return settings; },
       get history() { return history; }, get task() { return task; }
@@ -595,6 +683,29 @@ var StillEngine = (function () {
       today: today, goalMs: goalMin * MIN, days: days, todayIdx: todayIdx,
       weekMs: weekMs, avgMs: weekMs / (todayIdx + 1)
     };
+  }
+
+  /* Focus time per task this week. Names that differ only in capitals count as one; time without a task comes last. */
+  function weekTasks(history, nowTs) {
+    var from = weekStart(nowTs), to = new Date(from), map = new Map();
+    to.setDate(to.getDate() + 7);
+    history.forEach(function (h) {
+      if (h.end < from.getTime() || h.end >= to.getTime()) return;
+      var name = h.task || '', k = name.toLowerCase(), t = map.get(k);
+      if (!t) map.set(k, t = { task: name, ms: 0, count: 0, last: 0 });
+      t.ms += h.duration; t.count++;
+      if (h.end >= t.last) { t.last = h.end; t.task = name; } // show the latest spelling
+    });
+    return Array.from(map.values()).sort(function (a, b) { return (a.task ? 0 : 1) - (b.task ? 0 : 1) || b.ms - a.ms; });
+  }
+  function recentTasks(history, current, n) {
+    var seen = new Set([(current || '').toLowerCase()]), out = [];
+    history.slice().sort(function (a, b) { return b.end - a.end; }).some(function (h) {
+      var k = (h.task || '').toLowerCase();
+      if (k && !seen.has(k)) { seen.add(k); out.push(h.task); }
+      return out.length >= n;
+    });
+    return out;
   }
 
   /* Year grid for the contribution graph: whole weeks (Mon..Sun) ending with the current one.
@@ -629,7 +740,7 @@ var StillEngine = (function () {
     return { days: days, weeks: weeks, todayIdx: todayIdx, totalMs: totalMs, activeDays: active, streak: streak, longest: longest, goalMs: goalMs };
   }
 
-  return { create: create, stats: stats, heatmap: heatmap, level: level, clampSetting: clampSetting, DEFAULTS: DEFAULTS, LIMITS: LIMITS, dayKey: dayKey };
+  return { create: create, stats: stats, weekTasks: weekTasks, recentTasks: recentTasks, heatmap: heatmap, level: level, clampSetting: clampSetting, DEFAULTS: DEFAULTS, LIMITS: LIMITS, dayKey: dayKey };
 })();
 </script>
 <!-- ENGINE:END -->
@@ -695,6 +806,7 @@ var StillEngine = (function () {
     const main = $('btn-main');
     main.textContent = ot ? 'Finish' : t.status === 'running' ? 'Pause' : t.status === 'paused' ? 'Resume' : 'Start';
     main.classList.toggle('soft', t.status === 'running' && !ot);
+    $('recent').classList.toggle('off', !(t.phase === 'focus' && t.status === 'idle') && !$('task').classList.contains('editing'));
     $('btn-reset').disabled = t.status === 'idle' || ot;
     const note = $('note');
     if (t.ended) {
@@ -731,6 +843,9 @@ var StillEngine = (function () {
     $('task-text').textContent = has ? E.task : 'What are you working on?';
     $('task-btn').classList.toggle('has', has);
     $('task-btn').setAttribute('aria-label', has ? 'Edit task: ' + E.task : 'Add a task');
+    const list = StillEngine.recentTasks(E.history, E.task, 3);
+    $('recent').hidden = !list.length;
+    $('recent').innerHTML = list.map(t => '<button type="button" data-task="' + esc(t) + '" aria-label="Work on ' + esc(t) + '"><span>' + esc(t) + '</span></button>').join('');
   }
   function renderAll() { renderTimer(); renderToday(); renderTask(); if ($('v-stats').classList.contains('on')) renderStats(); }
 
@@ -742,7 +857,7 @@ var StillEngine = (function () {
     if (done) onComplete(done);
     const al = E.takeOvertimeAlert();
     if (al) onOvertime(al);
-    renderTimer();
+    renderTimer(); syncAwake();
     if (E.timer.status === 'running') {
       if (!document.hidden) loopT = setTimeout(tick, 250);
       const wait = E.inOvertime() ? E.timer.endAt + 3600000 - Date.now() : E.remaining(); // in overtime, wake for the one-hour stop
@@ -752,6 +867,34 @@ var StillEngine = (function () {
   ['visibilitychange', 'focus', 'pageshow'].forEach(ev => addEventListener(ev, () => { if (!document.hidden) { renderToday(); tick(); } }));
   addEventListener('storage', e => { if (e.key && e.key.startsWith('still.v1.')) { E.reload(); renderAll(); tick(); } });
 
+  /* ---------- stay awake: a screen wake lock while a focus session runs ---------- */
+  const awakeSupported = () => window.isSecureContext && 'wakeLock' in navigator;
+  let wakeLock = null, wakeBusy = false, wakeRetryAt = 0, wakeRefused = false;
+  async function syncAwake() {
+    if (wakeBusy || !awakeSupported()) return;
+    const want = E.wantsAwake() && !document.hidden;
+    if (want === !!wakeLock || (want && Date.now() < wakeRetryAt)) return;
+    wakeBusy = true;
+    try {
+      if (want) {
+        const lock = await navigator.wakeLock.request('screen');
+        wakeLock = lock; wakeRefused = false;
+        lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; }); // the system drops it when Still is hidden
+        if (lock.released) wakeLock = null;
+      } else { const lock = wakeLock; wakeLock = null; await lock.release(); }
+    } catch (e) { wakeRefused = want; wakeRetryAt = Date.now() + 15000; } // e.g. low battery: try again later, not on every tick
+    wakeBusy = false;
+    if ($('v-prefs').classList.contains('on')) renderAwake();
+    if (!!wakeLock !== (E.wantsAwake() && !document.hidden)) setTimeout(syncAwake, wakeRefused ? 15000 : 0); // things changed while we waited
+  }
+  function renderAwake() {
+    const sup = awakeSupported(), sw = $('sw-awake');
+    sw.disabled = !sup; sw.setAttribute('aria-checked', sup && E.settings.awake);
+    $('awake-hint').textContent = !sup ? 'Not available in this browser.'
+      : E.settings.awake && wakeRefused ? 'Your device isn’t allowing this right now, often because the battery is low.'
+      : 'Stops the screen from locking during focus, so the chime arrives on time. Uses more battery.';
+  }
+
   function onOvertime(al) {
     const ring = $('ring'); ring.classList.remove('done'); void ring.offsetWidth; ring.classList.add('done');
     const fresh = Date.now() - al.at < 90000;
@@ -760,7 +903,7 @@ var StillEngine = (function () {
     if (fresh && E.settings.notify) notify('Focus time is up', 'Still counting. Press Finish when you’re done.');
   }
   function onComplete(done, quiet) {
-    renderToday();
+    renderToday(); renderTask();
     if ($('v-stats').classList.contains('on')) renderStats();
     const ring = $('ring'); ring.classList.remove('done'); void ring.offsetWidth; ring.classList.add('done');
     const fresh = Date.now() - done.at < 90000; // don't chime for a session that ended hours ago
@@ -829,12 +972,19 @@ var StillEngine = (function () {
   });
 
   /* task */
-  const task = $('task'), input = $('task-input');
-  function openTask() { task.classList.add('editing'); input.value = E.task; input.focus(); }
-  function closeTask() { E.setTask(input.value); task.classList.remove('editing'); renderTask(); }
+  const input = $('task-input'), task = $('task'), recent = $('recent');
+  const inTask = el => task.contains(el) || recent.contains(el);
+  function openTask() { task.classList.add('editing'); input.value = E.task; renderTimer(); input.focus(); }
+  function closeTask() { E.setTask(input.value); task.classList.remove('editing'); renderTask(); renderTimer(); }
   $('task-btn').addEventListener('click', openTask);
   $('task-form').addEventListener('submit', e => { e.preventDefault(); input.blur(); });
-  input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('task-clear')) closeTask(); }, 0));
+  const leaveTask = () => setTimeout(() => { if (task.classList.contains('editing') && !inTask(document.activeElement)) closeTask(); }, 0);
+  task.addEventListener('focusout', leaveTask); recent.addEventListener('focusout', leaveTask);
+  [$('task-clear'), recent].forEach(el => el.addEventListener('mousedown', e => e.preventDefault())); // keep the field open until the tap lands
+  recent.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    input.value = b.dataset.task; closeTask(); $('task-btn').focus({ preventScroll: true });
+  });
   input.addEventListener('keydown', e => { if (e.key === 'Escape') { input.value = E.task; input.blur(); } });
   $('task-clear').addEventListener('click', () => { input.value = ''; closeTask(); });
 
@@ -864,6 +1014,7 @@ var StillEngine = (function () {
     $('w-total').textContent = dur(st.weekMs);
     $('w-avg').textContent = dur(st.avgMs);
 
+    renderTasks();
     renderHeat();
 
     const h = E.history.slice().sort((a, b) => b.end - a.end);
@@ -872,6 +1023,16 @@ var StillEngine = (function () {
       : '<li class="empty">No completed sessions yet. Finish a focus session and it will appear here.</li>';
     $('hist-more').hidden = h.length <= histShown;
   }
+  let allTasks = false;
+  function renderTasks() {
+    const list = StillEngine.weekTasks(E.history, Date.now()), max = Math.max(...list.map(t => t.ms));
+    $('w-tasks').innerHTML = list.length ? (allTasks ? list : list.slice(0, 5)).map(t =>
+      '<li class="' + (t.task ? '' : 'none') + '"><div class="row"><span>' + esc(t.task || 'No task named') + '</span><span>' + dur(t.ms) + '</span></div>' +
+      '<div class="bar"><i style="width:' + t.ms / max * 100 + '%"></i></div></li>').join('')
+      : '<li class="empty">Name what you’re working on before a session and its time adds up here.</li>';
+    $('tasks-more').hidden = allTasks || list.length <= 5;
+  }
+  $('tasks-more').addEventListener('click', () => { allTasks = true; renderTasks(); });
   let heat = null, heatPick = -1, heatScrolled = false;
   const dayName = d => d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
   function heatLabel(i) {
@@ -934,6 +1095,7 @@ var StillEngine = (function () {
     $('sw-sound').setAttribute('aria-checked', E.settings.sound);
     $('sw-gif').setAttribute('aria-checked', E.settings.gif);
     $('sw-over').setAttribute('aria-checked', E.settings.overtime);
+    renderAwake();
     const sup = notifSupported();
     const granted = sup && Notification.permission === 'granted';
     $('sw-notify').setAttribute('aria-checked', E.settings.notify && granted);
@@ -961,6 +1123,7 @@ var StillEngine = (function () {
   });
   $('sw-gif').addEventListener('click', () => { E.setSettings({ gif: !E.settings.gif }); renderPrefs(); renderTimer(); });
   $('sw-over').addEventListener('click', () => { E.setSettings({ overtime: !E.settings.overtime }); renderPrefs(); tick(); });
+  $('sw-awake').addEventListener('click', () => { wakeRetryAt = 0; wakeRefused = false; E.setSettings({ awake: !E.settings.awake }); renderPrefs(); tick(); });
   $('sw-sound').addEventListener('click', () => { unlockAudio(); E.setSettings({ sound: !E.settings.sound }); renderPrefs(); if (E.settings.sound) chime(); });
   $('sw-notify').addEventListener('click', async () => {
     if (E.settings.notify && notifSupported() && Notification.permission === 'granted') { E.setSettings({ notify: false }); return renderPrefs(); }
@@ -970,6 +1133,34 @@ var StillEngine = (function () {
     E.setSettings({ notify: p === 'granted' });
     renderPrefs();
     if (p !== 'granted') toast('Notifications weren’t allowed.');
+  });
+  /* backup */
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  $('btn-backup').addEventListener('click', async () => {
+    const d = new Date(), pad = n => String(n).padStart(2, '0');
+    const name = 'still-backup-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+    const file = new File([JSON.stringify(E.exportData())], name, { type: 'application/json' });
+    if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) { // downloads are unreliable in iPhone home-screen apps; the share sheet has Save to Files
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'), url = URL.createObjectURL(file);
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('Backup file created with ' + plural(E.history.length, 'session') + '.');
+  });
+  $('btn-restore').addEventListener('click', () => $('restore-file').click());
+  $('restore-file').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    let b = null; try { b = E.readBackup(await f.text()); } catch (err) {}
+    e.target.value = ''; // so the same file can be picked again
+    if (!b) return toast('That file isn’t a Still backup.');
+    confirmDlg('Restore this backup?', (b.savedAt ? 'Saved ' + new Date(b.savedAt).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) + '. ' : '') +
+      'It has ' + plural(b.total, 'session') + ', ' + (b.added ? b.added : 'none') + ' of them new here. Nothing in your history is removed.' +
+      (b.settings ? ' Your settings change to the ones in the backup.' : ''), 'Restore', () => {
+      const n = E.restore(b); renderPrefs(); renderAll(); tick();
+      toast(n ? plural(n, 'session') + ' added.' : 'Backup restored. No new sessions.');
+    });
   });
   $('btn-defaults').addEventListener('click', () => confirmDlg('Restore default settings?', '25 minute focus, 5 and 15 minute breaks, a long break every 4 sessions and a 2 hour goal. Your history stays.', 'Restore', () => {
     const d = StillEngine.DEFAULTS; E.setSettings({ focus: d.focus, short: d.short, long: d.long, rounds: d.rounds, goal: d.goal }); renderPrefs(); renderAll(); toast('Defaults restored.');
