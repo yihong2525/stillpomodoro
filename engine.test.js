@@ -272,6 +272,78 @@ test('heatmap: streak survives a today with nothing yet, breaks after a missed d
   assert.equal(H(hist, at(26, 8), 120).longest, 2);
 });
 
+test('stay awake: off by default, persists, survives bad values', () => {
+  const { E, reopen } = rig();
+  assert.equal(E.settings.awake, false);
+  E.setSettings({ awake: true }); assert.equal(reopen().settings.awake, true);
+  E.setSettings({ awake: 'yes' }); assert.equal(E.settings.awake, false);
+});
+test('stay awake: wanted only while a focus session is running, overtime included', () => {
+  const { E, clock } = rig();
+  E.start(); assert.equal(E.wantsAwake(), false, 'setting off');
+  E.setSettings({ awake: true, overtime: true }); assert.equal(E.wantsAwake(), true);
+  E.pause(); assert.equal(E.wantsAwake(), false, 'paused');
+  E.start(); clock.adv(26 * MIN); assert.equal(E.wantsAwake(), true, 'overtime');
+  E.finish(); E.start(); assert.equal(E.timer.phase, 'short'); assert.equal(E.wantsAwake(), false, 'break');
+});
+test('backup: a fresh device gets the history and settings back', () => {
+  const a = rig(); a.E.setTask('Essay'); a.E.setSettings({ focus: 50, goal: 90, awake: true });
+  runFull(a.E, a.clock);
+  const text = JSON.stringify(a.E.exportData());
+  const b = rig(); b.clock.adv(60 * MIN);
+  const p = b.E.readBackup(text);
+  assert.equal(p.total, 1); assert.equal(p.added, 1); assert.equal(p.savedAt, a.clock.now());
+  assert.equal(b.E.history.length, 0, 'reading alone changes nothing');
+  assert.equal(b.E.restore(p), 1);
+  const x = b.reopen();
+  assert.deepEqual(x.history, a.E.history);
+  assert.equal(x.settings.focus, 50); assert.equal(x.settings.goal, 90); assert.equal(x.settings.awake, true);
+});
+test('backup: restoring adds missing sessions in order, keeps existing ones, never doubles', () => {
+  const a = rig(); runFull(a.E, a.clock);
+  const text = JSON.stringify(a.E.exportData());
+  const b = rig(); b.clock.adv(2 * 60 * MIN); runFull(b.E, b.clock);
+  const own = b.E.history[0].id;
+  assert.equal(b.E.restore(b.E.readBackup(text)), 1);
+  assert.deepEqual(b.E.history.map(h => h.id), [a.E.history[0].id, own]);
+  const again = b.E.readBackup(text); assert.equal(again.added, 0);
+  assert.equal(b.E.restore(again), 0); assert.equal(b.E.history.length, 2);
+});
+test('backup: a running session and the notification choice stay as they are on this device', () => {
+  const a = rig(); a.E.setSettings({ focus: 50, notify: true });
+  const b = rig(); b.E.start(); b.clock.adv(MIN); const id = b.E.timer.id;
+  b.E.restore(b.E.readBackup(JSON.stringify(a.E.exportData())));
+  assert.equal(b.E.timer.id, id); assert.equal(b.E.remaining(), 24 * MIN); assert.equal(b.E.settings.notify, false);
+});
+test('backup: files that are not a Still backup are refused', () => {
+  const { E } = rig();
+  for (const bad of ['', 'hello', 'null', '[]', '{}', '{"app":"other","history":[]}', '{"app":"still","format":1}', '{"app":"still","format":99,"history":[]}'])
+    assert.equal(E.readBackup(bad), null, bad);
+});
+test('backup: damaged entries are dropped and odd fields cleaned', () => {
+  const { E, clock } = rig(); const end = clock.now() - MIN, ok = { id: 'ok', end, duration: 25 * MIN };
+  const history = [ok, { ...ok }, null, { ...ok, id: 'text', end: String(end) }, { ...ok, id: 'neg', duration: -1 }, { ...ok, id: 'huge', duration: 1e12 },
+    { ...ok, id: 'future', end: end + 30 * 864e5 }, { ...ok, id: 'x', task: { a: 1 }, overtime: '<b>' }, { ...ok, id: 'long', task: 'y'.repeat(200) }];
+  const p = E.readBackup(JSON.stringify({ app: 'still', format: 1, history })); E.restore(p);
+  assert.deepEqual(E.history.map(h => h.id), ['ok', 'x', 'long']);
+  assert.equal(E.history[1].task, ''); assert.equal(E.history[1].overtime, undefined); assert.equal(E.history[2].task.length, 80);
+  assert.equal(E.settings.focus, 25, 'no settings in the file: keep this device\'s');
+});
+test('tasks: this week per task, biggest first, unnamed last, spelling variants together', () => {
+  const at = (d, h) => new Date(2026, 10, d, h).getTime(); // Mon 23 .. Sun 29 Nov 2026
+  const e = (d, h, m, task) => ({ id: d + '-' + h, end: at(d, h), duration: m * MIN, task });
+  const H = [e(22, 9, 100, 'Essay'), e(23, 9, 25, 'essay'), e(24, 9, 200, ''), e(24, 11, 50, 'Maths'), e(25, 9, 30, 'Essay'), e(25, 10, 5, 'constructor'), e(30, 9, 90, 'Essay')];
+  assert.deepEqual(StillEngine.weekTasks(H, at(25, 12)).map(t => [t.task, t.ms / MIN, t.count]),
+    [['Essay', 55, 2], ['Maths', 50, 1], ['constructor', 5, 1], ['', 200, 1]]);
+  assert.deepEqual(StillEngine.weekTasks([], at(25, 12)), []);
+});
+test('tasks: recent ones newest first, no repeats, without the current one', () => {
+  const e = (n, task) => ({ id: 'r' + n, end: n, duration: MIN, task });
+  const H = [e(5, 'Maths'), e(1, 'Reading'), e(2, 'Essay'), e(3, ''), e(4, 'essay'), e(6, 'Piano'), e(0, 'Old')];
+  assert.deepEqual(StillEngine.recentTasks(H, 'piano', 3), ['Maths', 'essay', 'Reading']);
+  assert.deepEqual(StillEngine.recentTasks(H, '', 2), ['Piano', 'Maths']);
+});
+
 let fail = 0;
 for (const [n, f] of tests) { try { f(); console.log('✓', n); } catch (e) { fail++; console.log('✗', n, '\n   ', e.message); } }
 console.log(`\n${tests.length - fail}/${tests.length} passed`);
